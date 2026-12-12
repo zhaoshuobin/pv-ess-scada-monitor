@@ -90,7 +90,7 @@ def get_overview_kpi(
             gateway_host = stn_row["gateway_host"]
             gateway_latency_ms = stn_row["gateway_latency_ms"]
         else:
-            station_name = "山东鸣一新能源集控中心（全站群）"
+            station_name = "光储新能源电站集控中心（全站群）"
             gateway_protocol = "Modbus-TCP / MQTT / IEC-104"
             gateway_host = "192.168.10.250 (双网冗余)"
             avg_lat = conn.execute("SELECT ROUND(AVG(gateway_latency_ms)) FROM stations").fetchone()[0]

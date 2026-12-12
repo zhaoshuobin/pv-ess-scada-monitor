@@ -106,7 +106,7 @@ def test_alarms_work_order_ack(client: TestClient):
     target_id = items[0]["alarm_id"]
     ack = client.post(
         f"/api/v1/alarms/{target_id}/ack",
-        json={"operator": "赵烁斌", "resolution_note": "已派发运维班组现场紧固直流端子"},
+        json={"operator": "运维值班员A", "resolution_note": "已派发运维班组现场紧固直流端子"},
     )
     assert ack.status_code == 200
     body = ack.json()["data"]
