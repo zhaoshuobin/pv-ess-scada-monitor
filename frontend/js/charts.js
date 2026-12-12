@@ -42,10 +42,10 @@ const StationCharts = (() => {
       },
       legend: {
         top: 0,
-        right: 8,
+        left: "center",
         textStyle: { color: "#cbd5e1", fontSize: 11 },
       },
-      grid: { left: 48, right: 52, top: 34, bottom: 26 },
+      grid: { left: 48, right: 54, top: 38, bottom: 26 },
       xAxis: { type: "category", data: labels, ...axisStyle },
       yAxis: [
         { type: "value", name: "功率(kW)", nameTextStyle: { color: "#8aa4c2", fontSize: 11 }, ...axisStyle },
