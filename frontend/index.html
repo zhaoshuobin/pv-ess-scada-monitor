@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>新能源电站设备实时监控大屏 | 运维可视化平台</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script>
+    if (!window.echarts) {
+      document.write('<script src="https://unpkg.com/echarts@5.5.1/dist/echarts.min.js"><\/script>');
+    }
+  </script>
+</head>
+<body class="mode-screen">
+  <!-- 顶部导航栏 -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-dot"></div>
+      <div>
+        <h1 class="brand-title" id="station-name">山东鸣一新能源综合示范电站 · 设备实时监控大屏</h1>
+        <p class="brand-sub">IoT 传感器数据清洗链路 · 12 项核心指标实时运维监控</p>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="status-pill" id="sync-status">
+        <span class="pulse-dot"></span>
+        <span id="last-updated">数据同步中...</span>
+      </div>
+      <div class="clock-box" id="live-clock">--:--:--</div>
+      <button class="btn btn-primary" id="btn-ingest" title="模拟物联网网关上报一批含脏数据的传感器日志并执行清洗">
+        模拟采集上报
+      </button>
+      <button class="btn btn-ghost" id="btn-mode-toggle" title="切换大屏监控模式与 PC 运维模式">
+        切换 PC 模式
+      </button>
+      <button class="btn btn-ghost" id="btn-fullscreen" title="进入或退出全屏">
+        全屏
+      </button>
+    </div>
+  </header>
+
+  <!-- 核心 KPI 指标条 -->
+  <section class="kpi-grid" aria-label="核心指标总览">
+    <article class="kpi-card accent-cyan">
+      <div class="kpi-label">今日发电量</div>
+      <div class="kpi-value"><span id="kpi-today-energy">--</span><small>kWh</small></div>
+      <div class="kpi-meta">等效利用小时：<strong id="kpi-eq-hours">--</strong> h</div>
+    </article>
+    <article class="kpi-card accent-emerald">
+      <div class="kpi-label">当前实时功率</div>
+      <div class="kpi-value"><span id="kpi-current-power">--</span><small>kW</small></div>
+      <div class="kpi-meta">装机利用率：<strong id="kpi-utilization">--</strong>%（额定 <span id="kpi-rated">--</span> kW）</div>
+    </article>
+    <article class="kpi-card accent-blue">
+      <div class="kpi-label">累计发电量</div>
+      <div class="kpi-value"><span id="kpi-total-energy">--</span><small>MWh</small></div>
+      <div class="kpi-meta">等效减排 CO₂：<strong id="kpi-co2">--</strong> 吨</div>
+    </article>
+    <article class="kpi-card accent-teal">
+      <div class="kpi-label">设备在线率</div>
+      <div class="kpi-value"><span id="kpi-online-rate">--</span><small>%</small></div>
+      <div class="kpi-meta">在线设备：<strong id="kpi-online-count">-- / --</strong> 台</div>
+    </article>
+    <article class="kpi-card accent-indigo">
+      <div class="kpi-label">电网电能质量</div>
+      <div class="kpi-value"><span id="kpi-pf">--</span><small>PF</small></div>
+      <div class="kpi-meta">电网频率：<strong id="kpi-freq">--</strong> Hz</div>
+    </article>
+    <article class="kpi-card accent-amber">
+      <div class="kpi-label">活动告警 / 清洗通过率</div>
+      <div class="kpi-value">
+        <span id="kpi-active-alarms" class="text-alarm">--</span><small>条</small>
+        <span class="kpi-sep">/</span>
+        <span id="kpi-pass-rate">--</span><small>%</small>
+      </div>
+      <div class="kpi-meta">数据链路健康 · 自动过滤异常日志</div>
+    </article>
+  </section>
+
+  <!-- 主可视化网格（大屏 3 列 / PC 响应式自适应） -->
+  <main class="dashboard-grid">
+    <!-- 左列：设备状态 + 气象环境 + 清洗质量 -->
+    <div class="grid-col col-left">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>设备运行状态分布</h2>
+          <span class="panel-tag">12 台受控终端</span>
+        </div>
+        <div id="chart-device-status" class="chart-box chart-sm"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>环境气象监测</h2>
+          <span class="panel-tag">MET-01 气象站</span>
+        </div>
+        <div class="env-layout">
+          <div id="chart-irradiance" class="chart-box chart-gauge"></div>
+          <div class="env-metrics">
+            <div class="env-item">
+              <span>组件平均温度</span>
+              <strong id="env-module-temp">-- ℃</strong>
+            </div>
+            <div class="env-item">
+              <span>环境温度</span>
+              <strong id="env-ambient-temp">-- ℃</strong>
+            </div>
+            <div class="env-item">
+              <span>实时风速</span>
+              <strong id="env-wind-speed">-- m/s</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>IoT 数据清洗链路监控</h2>
+          <span class="panel-tag" id="pipeline-runs-tag">0 批次</span>
+        </div>
+        <div id="chart-pipeline" class="chart-box chart-sm"></div>
+      </section>
+    </div>
+
+    <!-- 中列：发电功率趋势 + 三相电压/电流实时监测 -->
+    <div class="grid-col col-center">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>发电量与实时功率趋势</h2>
+          <div class="segmented" role="group" aria-label="时间维度切换">
+            <button class="seg-btn active" data-range="24h">近 24 小时</button>
+            <button class="seg-btn" data-range="7d">近 7 天</button>
+          </div>
+        </div>
+        <div id="chart-power-trend" class="chart-box chart-lg"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>三相电压与电流实时曲线 <small id="elec-scope-label" class="scope-chip">全站并网母线</small></h2>
+          <select id="device-selector" class="select-input" aria-label="选择监控设备">
+            <option value="">全站并网母线</option>
+          </select>
+        </div>
+        <div class="dual-charts">
+          <div id="chart-voltage" class="chart-box chart-md"></div>
+          <div id="chart-current" class="chart-box chart-md"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 右列：实时告警中心 + 设备实时遥测台账 -->
+    <div class="grid-col col-right">
+      <section class="panel panel-alarms">
+        <div class="panel-header">
+          <h2>实时告警中心</h2>
+          <select id="alarm-filter" class="select-input" aria-label="告警状态筛选">
+            <option value="active">仅看未处理</option>
+            <option value="">全部告警</option>
+            <option value="acknowledged">已确认处理</option>
+          </select>
+        </div>
+        <div id="alarm-list" class="alarm-list">
+          <div class="empty-tip">暂无告警记录</div>
+        </div>
+      </section>
+
+      <section class="panel panel-devices">
+        <div class="panel-header">
+          <h2>设备实时遥测台账</h2>
+          <select id="device-type-filter" class="select-input" aria-label="设备类型筛选">
+            <option value="">全部类型</option>
+            <option value="inverter">光伏逆变器</option>
+            <option value="combiner">智能汇流箱</option>
+            <option value="storage">储能单元</option>
+            <option value="weather">气象站</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table class="device-table">
+            <thead>
+              <tr>
+                <th>设备编号</th>
+                <th>状态</th>
+                <th>功率(kW)</th>
+                <th>电压(V)</th>
+                <th>温度(℃)</th>
+              </tr>
+            </thead>
+            <tbody id="device-table-body">
+              <tr><td colspan="5" class="empty-tip">加载中...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 轻提示 Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/charts.js"></script>
+  <script src="/static/js/main.js"></script>
+</body>
+</html>
