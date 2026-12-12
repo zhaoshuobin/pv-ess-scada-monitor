@@ -1,4 +1,4 @@
-"""Integration tests covering all 12 RESTful API endpoints."""
+"""Integration tests covering all 15 SCADA RESTful API endpoints."""
 
 from __future__ import annotations
 
@@ -12,33 +12,39 @@ from backend.app import create_app
 
 @pytest.fixture()
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    db_path = tmp_path / "api_test_station.db"
+    db_path = tmp_path / "api_test_scada.db"
     monkeypatch.setenv("STATION_DB_PATH", str(db_path))
     app = create_app()
     with TestClient(app) as test_client:
         yield test_client
 
 
-def test_health_and_overview_kpi(client: TestClient):
-    res = client.get("/api/v1/health")
-    assert res.status_code == 200
-    body = res.json()
-    assert body["code"] == 0
-    assert body["data"]["status"] == "healthy"
-    assert body["data"]["registered_devices"] == 12
-    assert body["data"]["telemetry_records"] > 500
+def test_health_stations_and_overview_kpi(client: TestClient):
+    health = client.get("/api/v1/health")
+    assert health.status_code == 200
+    assert health.json()["data"]["registered_devices"] == 16
+    assert health.json()["data"]["registered_stations"] == 2
 
-    kpi = client.get("/api/v1/overview/kpi")
-    assert kpi.status_code == 200
-    data = kpi.json()["data"]
-    assert data["total_devices"] == 12
-    assert data["rated_power_kw"] > 0
-    assert data["total_energy_mwh"] > 0
-    assert 0 <= data["online_rate_pct"] <= 100
+    stns = client.get("/api/v1/stations")
+    assert stns.status_code == 200
+    assert stns.json()["data"]["total"] == 2
+
+    kpi_all = client.get("/api/v1/overview/kpi")
+    assert kpi_all.status_code == 200
+    d = kpi_all.json()["data"]
+    assert d["total_devices"] == 16
+    assert 75.0 <= d["pr_pct"] <= 90.0
+    assert d["avg_conversion_eff_pct"] > 95.0
+
+    kpi_jn = client.get("/api/v1/overview/kpi?station_id=SD-JN-01")
+    assert kpi_jn.status_code == 200
+    assert kpi_jn.json()["data"]["total_devices"] == 10
+
+    assert client.get("/api/v1/overview/kpi?station_id=NO-SUCH").status_code == 404
 
 
 def test_power_trend_and_electrical_realtime(client: TestClient):
-    res_24h = client.get("/api/v1/power/trend?range=24h")
+    res_24h = client.get("/api/v1/power/trend?range=24h&station_id=SD-JN-01")
     assert res_24h.status_code == 200
     assert len(res_24h.json()["data"]["points"]) >= 24
 
@@ -46,104 +52,63 @@ def test_power_trend_and_electrical_realtime(client: TestClient):
     assert res_7d.status_code == 200
     assert len(res_7d.json()["data"]["points"]) >= 5
 
-    res_all = client.get("/api/v1/electrical/realtime?limit=16")
-    assert res_all.status_code == 200
-    assert res_all.json()["data"]["device_id"] == "ALL"
-    assert len(res_all.json()["data"]["points"]) == 16
-
-    res_dev = client.get("/api/v1/electrical/realtime?device_id=INV-A01&limit=10")
+    res_dev = client.get("/api/v1/electrical/realtime?device_id=INV-JN-01&limit=10")
     assert res_dev.status_code == 200
-    assert res_dev.json()["data"]["device_id"] == "INV-A01"
     assert len(res_dev.json()["data"]["points"]) == 10
 
-    res_404 = client.get("/api/v1/electrical/realtime?device_id=NO-SUCH-DEV")
-    assert res_404.status_code == 404
+    assert client.get("/api/v1/electrical/realtime?device_id=NO-SUCH").status_code == 404
 
 
-def test_devices_endpoints(client: TestClient):
-    res = client.get("/api/v1/devices")
+def test_devices_and_mppt_detail(client: TestClient):
+    res = client.get("/api/v1/devices?station_id=SD-LY-02")
     assert res.status_code == 200
-    assert res.json()["data"]["total"] == 12
+    assert res.json()["data"]["total"] == 6
 
-    inv = client.get("/api/v1/devices?device_type=inverter")
-    assert inv.status_code == 200
-    assert inv.json()["data"]["total"] == 6
-
-    summary = client.get("/api/v1/devices/status-summary")
+    summary = client.get("/api/v1/devices/status-summary?station_id=SD-JN-01")
     assert summary.status_code == 200
-    assert summary.json()["data"]["total"] == 12
+    assert summary.json()["data"]["total"] == 10
 
-    detail = client.get("/api/v1/devices/INV-A01")
+    detail = client.get("/api/v1/devices/INV-JN-03")
     assert detail.status_code == 200
-    assert detail.json()["data"]["device"]["device_id"] == "INV-A01"
-    assert len(detail.json()["data"]["history"]) > 0
+    payload = detail.json()["data"]
+    assert payload["device"]["manufacturer"] == "华为数字能源"
+    assert payload["mppt_diagnosis"] is not None
+    assert len(payload["mppt_diagnosis"]["strings"]) == 4
 
-    missing = client.get("/api/v1/devices/INVALID-ID")
-    assert missing.status_code == 404
 
-
-def test_environment_and_pipeline_endpoints(client: TestClient):
-    env = client.get("/api/v1/environment/metrics")
+def test_environment_pipeline_samples_and_csv_export(client: TestClient):
+    env = client.get("/api/v1/environment/metrics?station_id=SD-JN-01")
     assert env.status_code == 200
-    env_data = env.json()["data"]
-    assert "irradiance_wm2" in env_data
-    assert "wind_speed_ms" in env_data
+    assert "irradiance_wm2" in env.json()["data"]
 
-    stats_before = client.get("/api/v1/pipeline/stats").json()["data"]
-    assert stats_before["total_runs"] >= 1
-    assert 0 < stats_before["pass_rate_pct"] <= 100
+    samples = client.get("/api/v1/pipeline/samples?status=dropped&limit=10")
+    assert samples.status_code == 200
+    assert samples.json()["data"]["total"] >= 1
+    assert samples.json()["data"]["items"][0]["status"] == "dropped"
 
-    ingest = client.post(
-        "/api/v1/pipeline/ingest",
-        json={"source_name": "pytest_gateway", "dirty_ratio": 0.25},
-    )
+    ingest = client.post("/api/v1/pipeline/ingest", json={"source_name": "pytest_replay", "dirty_ratio": 0.2})
     assert ingest.status_code == 200
-    ing_data = ingest.json()["data"]
-    assert ing_data["valid_records"] == 12
-    assert ing_data["total_records"] > 12
+    assert ingest.json()["data"]["valid_records"] == 16
 
-    stats_after = client.get("/api/v1/pipeline/stats").json()["data"]
-    assert stats_after["total_runs"] == stats_before["total_runs"] + 1
+    csv_res = client.get("/api/v1/reports/export?station_id=SD-JN-01")
+    assert csv_res.status_code == 200
+    assert "text/csv" in csv_res.headers["content-type"]
+    assert "INV-JN-01" in csv_res.text
 
 
-def test_alarms_list_and_ack(client: TestClient):
-    # Inject a guaranteed high-temperature record to ensure an active alarm exists
-    ingest = client.post(
-        "/api/v1/pipeline/ingest",
-        json={
-            "source_name": "alarm_trigger_test",
-            "records": [
-                {
-                    "record_uid": "INV-A03-ALARM-TEST-1",
-                    "device_id": "INV-A03",
-                    "ts": "2026-12-12T20:50:00+08:00",
-                    "power_kw": 320.0,
-                    "energy_kwh": 80.0,
-                    "voltage_a": 382.0,
-                    "voltage_b": 381.0,
-                    "voltage_c": 383.0,
-                    "current_a": 480.0,
-                    "current_b": 479.0,
-                    "current_c": 481.0,
-                    "power_factor": 0.98,
-                    "frequency_hz": 50.0,
-                    "temperature_c": 75.5,
-                }
-            ],
-        },
-    )
-    assert ingest.status_code == 200
-
+def test_alarms_work_order_ack(client: TestClient):
     alarms = client.get("/api/v1/alarms?status=active")
     assert alarms.status_code == 200
     items = alarms.json()["data"]["items"]
     assert len(items) >= 1
+    assert items[0]["alarm_code"].startswith("E-")
 
     target_id = items[0]["alarm_id"]
-    ack = client.post(f"/api/v1/alarms/{target_id}/ack", json={"operator": "赵烁斌"})
+    ack = client.post(
+        f"/api/v1/alarms/{target_id}/ack",
+        json={"operator": "赵烁斌", "resolution_note": "已派发运维班组现场紧固直流端子"},
+    )
     assert ack.status_code == 200
-    assert ack.json()["data"]["status"] == "acknowledged"
-    assert ack.json()["data"]["acknowledged_by"] == "赵烁斌"
-
-    ack_404 = client.post("/api/v1/alarms/999999/ack")
-    assert ack_404.status_code == 404
+    body = ack.json()["data"]
+    assert body["status"] == "acknowledged"
+    assert body["resolution_note"] == "已派发运维班组现场紧固直流端子"

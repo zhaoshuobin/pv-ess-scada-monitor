@@ -1,4 +1,4 @@
-"""SQLite database initialization and query helpers for the station monitor."""
+"""SQLite database initialization and connection helpers for the SCADA station monitor."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def get_db_path() -> Path:
 
 @contextmanager
 def get_connection(db_path: Path | None = None) -> Iterator[sqlite3.Connection]:
-    """Yield a SQLite connection with Row factory and foreign keys enabled."""
+    """Yield a SQLite connection with Row factory and WAL mode enabled."""
     target = db_path or get_db_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(target), check_same_thread=False)
@@ -38,21 +38,41 @@ def get_connection(db_path: Path | None = None) -> Iterator[sqlite3.Connection]:
 
 
 SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS stations (
+    station_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    location TEXT NOT NULL,
+    capacity_mw REAL NOT NULL,
+    gateway_protocol TEXT NOT NULL,
+    gateway_host TEXT NOT NULL,
+    gateway_latency_ms INTEGER NOT NULL DEFAULT 18
+);
+
 CREATE TABLE IF NOT EXISTS devices (
     device_id TEXT PRIMARY KEY,
+    station_id TEXT NOT NULL,
     name TEXT NOT NULL,
-    device_type TEXT NOT NULL,          -- inverter | combiner | storage | weather
-    zone TEXT NOT NULL,                 -- A区光伏阵列 | B区光伏阵列 | 储能站区 | 气象监测区
+    device_type TEXT NOT NULL,             -- inverter | combiner | storage | weather
+    zone TEXT NOT NULL,
+    manufacturer TEXT NOT NULL,
+    model TEXT NOT NULL,
+    serial_no TEXT NOT NULL,
+    protocol TEXT NOT NULL,                -- Modbus-TCP | MQTT-JSON | IEC-104
+    gateway_ip TEXT NOT NULL,
+    comm_latency_ms INTEGER NOT NULL DEFAULT 18,
     rated_power_kw REAL NOT NULL DEFAULT 0.0,
     status TEXT NOT NULL DEFAULT 'online', -- online | warning | fault | offline
-    last_seen TEXT NOT NULL
+    last_seen TEXT NOT NULL,
+    FOREIGN KEY (station_id) REFERENCES stations(station_id)
 );
+
+CREATE INDEX IF NOT EXISTS idx_devices_station ON devices(station_id);
 
 CREATE TABLE IF NOT EXISTS telemetry (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     record_uid TEXT UNIQUE NOT NULL,
     device_id TEXT NOT NULL,
-    ts TEXT NOT NULL,                   -- ISO-8601 UTC+8 timestamp
+    ts TEXT NOT NULL,                      -- ISO-8601 UTC+8 timestamp
     power_kw REAL NOT NULL DEFAULT 0.0,
     energy_kwh REAL NOT NULL DEFAULT 0.0,
     voltage_a REAL NOT NULL DEFAULT 0.0,
@@ -64,6 +84,12 @@ CREATE TABLE IF NOT EXISTS telemetry (
     power_factor REAL NOT NULL DEFAULT 0.98,
     frequency_hz REAL NOT NULL DEFAULT 50.0,
     temperature_c REAL NOT NULL DEFAULT 25.0,
+    dc_voltage_v REAL NOT NULL DEFAULT 0.0,
+    dc_current_a REAL NOT NULL DEFAULT 0.0,
+    conversion_eff_pct REAL NOT NULL DEFAULT 0.0,
+    mppt_strings_json TEXT DEFAULT NULL,
+    soc_pct REAL DEFAULT NULL,
+    charge_state TEXT DEFAULT NULL,        -- charging | discharging | standby
     irradiance_wm2 REAL DEFAULT NULL,
     wind_speed_ms REAL DEFAULT NULL,
     FOREIGN KEY (device_id) REFERENCES devices(device_id)
@@ -74,8 +100,9 @@ CREATE INDEX IF NOT EXISTS idx_telemetry_device_ts ON telemetry(device_id, ts);
 
 CREATE TABLE IF NOT EXISTS alarms (
     alarm_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    alarm_code TEXT NOT NULL,
     device_id TEXT NOT NULL,
-    level TEXT NOT NULL,                -- info | warning | critical
+    level TEXT NOT NULL,                   -- info | warning | critical
     metric TEXT NOT NULL,
     message TEXT NOT NULL,
     value REAL,
@@ -84,6 +111,7 @@ CREATE TABLE IF NOT EXISTS alarms (
     created_at TEXT NOT NULL,
     acknowledged_at TEXT DEFAULT NULL,
     acknowledged_by TEXT DEFAULT NULL,
+    resolution_note TEXT DEFAULT NULL,
     FOREIGN KEY (device_id) REFERENCES devices(device_id)
 );
 
@@ -100,6 +128,20 @@ CREATE TABLE IF NOT EXISTS pipeline_runs (
     dropped_duplicate INTEGER NOT NULL DEFAULT 0,
     dropped_invalid_format INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS raw_log_samples (
+    sample_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    received_at TEXT NOT NULL,
+    device_id TEXT,
+    protocol TEXT NOT NULL,
+    gateway_ip TEXT NOT NULL,
+    status TEXT NOT NULL,                  -- accepted | dropped
+    drop_reason TEXT DEFAULT NULL,
+    raw_payload_json TEXT NOT NULL,
+    cleaned_payload_json TEXT DEFAULT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_raw_samples_status ON raw_log_samples(status, sample_id DESC);
 """
 
 

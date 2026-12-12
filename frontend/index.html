@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>新能源电站设备实时监控大屏 | 运维可视化平台</title>
+  <title>新能源电站 SCADA 实时监控与运维平台</title>
   <link rel="stylesheet" href="/static/css/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
   <script>
@@ -13,60 +13,70 @@
   </script>
 </head>
 <body class="mode-screen">
-  <!-- 顶部导航栏 -->
+  <!-- 工业 SCADA 顶部控制栏 -->
   <header class="topbar">
     <div class="topbar-left">
-      <div class="brand-dot"></div>
+      <div class="brand-bar"></div>
       <div>
-        <h1 class="brand-title" id="station-name">山东鸣一新能源综合示范电站 · 设备实时监控大屏</h1>
-        <p class="brand-sub">IoT 传感器数据清洗链路 · 12 项核心指标实时运维监控</p>
+        <div class="title-row">
+          <h1 class="brand-title" id="station-name">山东鸣一新能源集控中心</h1>
+          <select id="station-selector" class="select-input select-station" aria-label="切换监控站场">
+            <option value="">全部站场（集控总览）</option>
+          </select>
+        </div>
+        <p class="brand-sub" id="gateway-subtitle">
+          协议链路：Modbus-TCP / MQTT / IEC-104 · 网关 192.168.10.250 · 最新遥测 --
+        </p>
       </div>
     </div>
 
     <div class="topbar-right">
-      <div class="status-pill" id="sync-status">
+      <button class="gw-pill" id="btn-gateway-drawer" title="查看硬件采集网关原始报文与 Python 清洗抽检对照">
         <span class="pulse-dot"></span>
-        <span id="last-updated">数据同步中...</span>
-      </div>
+        <span>网关在线 <strong id="hdr-latency">18ms</strong> · 报文抽检</span>
+      </button>
       <div class="clock-box" id="live-clock">--:--:--</div>
-      <button class="btn btn-primary" id="btn-ingest" title="模拟物联网网关上报一批含脏数据的传感器日志并执行清洗">
-        模拟采集上报
+      <button class="btn btn-ghost" id="btn-export-csv" title="导出当前站场运维交接班 CSV 日报">
+        导出日报 CSV
       </button>
       <button class="btn btn-ghost" id="btn-mode-toggle" title="切换大屏监控模式与 PC 运维模式">
-        切换 PC 模式
+        PC 运维模式
       </button>
-      <button class="btn btn-ghost" id="btn-fullscreen" title="进入或退出全屏">
+      <button class="btn btn-ghost" id="btn-fullscreen" title="全屏显示">
         全屏
       </button>
     </div>
   </header>
 
-  <!-- 核心 KPI 指标条 -->
-  <section class="kpi-grid" aria-label="核心指标总览">
+  <!-- 6 项核心工业 KPI 条 -->
+  <section class="kpi-grid" aria-label="核心运行指标">
     <article class="kpi-card accent-cyan">
       <div class="kpi-label">今日发电量</div>
       <div class="kpi-value"><span id="kpi-today-energy">--</span><small>kWh</small></div>
-      <div class="kpi-meta">等效利用小时：<strong id="kpi-eq-hours">--</strong> h</div>
+      <div class="kpi-meta">等效利用小时：<strong id="kpi-eq-hours">--</strong> h（冬季基准）</div>
     </article>
     <article class="kpi-card accent-emerald">
-      <div class="kpi-label">当前实时功率</div>
+      <div class="kpi-label">实时并网功率</div>
       <div class="kpi-value"><span id="kpi-current-power">--</span><small>kW</small></div>
-      <div class="kpi-meta">装机利用率：<strong id="kpi-utilization">--</strong>%（额定 <span id="kpi-rated">--</span> kW）</div>
+      <div class="kpi-meta">逆变转换效率：<strong id="kpi-conv-eff">--</strong>% · 利用率 <span id="kpi-utilization">--</span>%</div>
     </article>
     <article class="kpi-card accent-blue">
-      <div class="kpi-label">累计发电量</div>
-      <div class="kpi-value"><span id="kpi-total-energy">--</span><small>MWh</small></div>
-      <div class="kpi-meta">等效减排 CO₂：<strong id="kpi-co2">--</strong> 吨</div>
+      <div class="kpi-label">电站系统效率 (PR)</div>
+      <div class="kpi-value"><span id="kpi-pr">--</span><small>%</small></div>
+      <div class="kpi-meta">累计 <strong id="kpi-total-energy">--</strong> MWh · 减碳 <span id="kpi-co2">--</span> t</div>
     </article>
     <article class="kpi-card accent-teal">
-      <div class="kpi-label">设备在线率</div>
-      <div class="kpi-value"><span id="kpi-online-rate">--</span><small>%</small></div>
-      <div class="kpi-meta">在线设备：<strong id="kpi-online-count">-- / --</strong> 台</div>
+      <div class="kpi-label">储能平均 SOC</div>
+      <div class="kpi-value">
+        <span id="kpi-ess-soc">--</span><small>%</small>
+        <span id="kpi-ess-badge" class="badge badge-online ess-tag">待机</span>
+      </div>
+      <div class="kpi-meta">储能实时功率：<strong id="kpi-ess-power">--</strong> kW</div>
     </article>
     <article class="kpi-card accent-indigo">
-      <div class="kpi-label">电网电能质量</div>
-      <div class="kpi-value"><span id="kpi-pf">--</span><small>PF</small></div>
-      <div class="kpi-meta">电网频率：<strong id="kpi-freq">--</strong> Hz</div>
+      <div class="kpi-label">设备在线率 / 电能质量</div>
+      <div class="kpi-value"><span id="kpi-online-rate">--</span><small>%</small></div>
+      <div class="kpi-meta">在线 <strong id="kpi-online-count">--/--</strong> · PF <span id="kpi-pf">--</span> · <span id="kpi-freq">--</span>Hz</div>
     </article>
     <article class="kpi-card accent-amber">
       <div class="kpi-label">活动告警 / 清洗通过率</div>
@@ -75,26 +85,26 @@
         <span class="kpi-sep">/</span>
         <span id="kpi-pass-rate">--</span><small>%</small>
       </div>
-      <div class="kpi-meta">数据链路健康 · 自动过滤异常日志</div>
+      <div class="kpi-meta">Python 异常过滤 · <span id="pipeline-runs-tag">0 批次</span></div>
     </article>
   </section>
 
-  <!-- 主可视化网格（大屏 3 列 / PC 响应式自适应） -->
+  <!-- 主三列 SCADA 网格 -->
   <main class="dashboard-grid">
     <!-- 左列：设备状态 + 气象环境 + 清洗质量 -->
     <div class="grid-col col-left">
       <section class="panel">
         <div class="panel-header">
           <h2>设备运行状态分布</h2>
-          <span class="panel-tag">12 台受控终端</span>
+          <span class="panel-tag" id="dev-total-tag">-- 台受控终端</span>
         </div>
         <div id="chart-device-status" class="chart-box chart-sm"></div>
       </section>
 
       <section class="panel">
         <div class="panel-header">
-          <h2>环境气象监测</h2>
-          <span class="panel-tag">MET-01 气象站</span>
+          <h2>气象站环境监测</h2>
+          <span class="panel-tag" id="env-dev-tag">MET 气象站</span>
         </div>
         <div class="env-layout">
           <div id="chart-irradiance" class="chart-box chart-gauge"></div>
@@ -104,11 +114,11 @@
               <strong id="env-module-temp">-- ℃</strong>
             </div>
             <div class="env-item">
-              <span>环境温度</span>
+              <span>站区环境温度</span>
               <strong id="env-ambient-temp">-- ℃</strong>
             </div>
             <div class="env-item">
-              <span>实时风速</span>
+              <span>现场实时风速</span>
               <strong id="env-wind-speed">-- m/s</strong>
             </div>
           </div>
@@ -117,8 +127,8 @@
 
       <section class="panel">
         <div class="panel-header">
-          <h2>IoT 数据清洗链路监控</h2>
-          <span class="panel-tag" id="pipeline-runs-tag">0 批次</span>
+          <h2>IoT 脏数据清洗拦截统计</h2>
+          <button class="link-btn" id="btn-open-samples">查看原始报文 &rarr;</button>
         </div>
         <div id="chart-pipeline" class="chart-box chart-sm"></div>
       </section>
@@ -128,7 +138,7 @@
     <div class="grid-col col-center">
       <section class="panel">
         <div class="panel-header">
-          <h2>发电量与实时功率趋势</h2>
+          <h2>发电量与实时功率曲线</h2>
           <div class="segmented" role="group" aria-label="时间维度切换">
             <button class="seg-btn active" data-range="24h">近 24 小时</button>
             <button class="seg-btn" data-range="7d">近 7 天</button>
@@ -139,7 +149,7 @@
 
       <section class="panel">
         <div class="panel-header">
-          <h2>三相电压与电流实时曲线 <small id="elec-scope-label" class="scope-chip">全站并网母线</small></h2>
+          <h2>三相并网电压与电流监测 <small id="elec-scope-label" class="scope-chip">全站群并网母线</small></h2>
           <select id="device-selector" class="select-input" aria-label="选择监控设备">
             <option value="">全站并网母线</option>
           </select>
@@ -151,15 +161,15 @@
       </section>
     </div>
 
-    <!-- 右列：实时告警中心 + 设备实时遥测台账 -->
+    <!-- 右列：告警工单中心 + 设备台账（点击看档案与 MPPT） -->
     <div class="grid-col col-right">
       <section class="panel panel-alarms">
         <div class="panel-header">
-          <h2>实时告警中心</h2>
+          <h2>实时告警与消缺工单</h2>
           <select id="alarm-filter" class="select-input" aria-label="告警状态筛选">
-            <option value="active">仅看未处理</option>
-            <option value="">全部告警</option>
-            <option value="acknowledged">已确认处理</option>
+            <option value="active">未消缺</option>
+            <option value="">全部工单</option>
+            <option value="acknowledged">已消缺</option>
           </select>
         </div>
         <div id="alarm-list" class="alarm-list">
@@ -169,12 +179,12 @@
 
       <section class="panel panel-devices">
         <div class="panel-header">
-          <h2>设备实时遥测台账</h2>
+          <h2>设备台账 <small class="hint-text">点击行查看档案/MPPT</small></h2>
           <select id="device-type-filter" class="select-input" aria-label="设备类型筛选">
             <option value="">全部类型</option>
-            <option value="inverter">光伏逆变器</option>
-            <option value="combiner">智能汇流箱</option>
-            <option value="storage">储能单元</option>
+            <option value="inverter">组串逆变器</option>
+            <option value="combiner">直流汇流箱</option>
+            <option value="storage">储能舱</option>
             <option value="weather">气象站</option>
           </select>
         </div>
@@ -185,7 +195,7 @@
                 <th>设备编号</th>
                 <th>状态</th>
                 <th>功率(kW)</th>
-                <th>电压(V)</th>
+                <th>直流/SOC</th>
                 <th>温度(℃)</th>
               </tr>
             </thead>
@@ -198,7 +208,86 @@
     </div>
   </main>
 
-  <!-- 轻提示 Toast -->
+  <!-- 抽屉 1：设备技术档案与 MPPT 支路诊断 -->
+  <div id="device-drawer-backdrop" class="drawer-backdrop hidden">
+    <aside class="drawer" role="dialog" aria-label="设备技术档案与支路诊断">
+      <div class="drawer-header">
+        <div>
+          <h3 id="drawer-dev-title">设备详情</h3>
+          <p id="drawer-dev-sub" class="drawer-sub">--</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-close-device-drawer">关闭</button>
+      </div>
+      <div class="drawer-body">
+        <div class="meta-grid" id="drawer-meta-grid"></div>
+        <div class="drawer-section" id="drawer-mppt-section">
+          <div class="section-title-row">
+            <h4>直流侧 4 路 MPPT 组串电流诊断</h4>
+            <span class="panel-tag" id="drawer-mppt-dispersion">离散率 --</span>
+          </div>
+          <p class="drawer-note" id="drawer-mppt-note">--</p>
+          <div id="chart-mppt-strings" class="chart-box chart-mppt"></div>
+        </div>
+        <div class="drawer-actions">
+          <button class="btn btn-primary" id="btn-focus-device-chart">在主大屏联动查看该设备三相曲线</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 抽屉 2：硬件采集网关与原始报文清洗抽检 -->
+  <div id="gateway-drawer-backdrop" class="drawer-backdrop hidden">
+    <aside class="drawer drawer-wide" role="dialog" aria-label="硬件报文与清洗链路抽检">
+      <div class="drawer-header">
+        <div>
+          <h3>硬件采集网关 · 原始报文与清洗抽检</h3>
+          <p class="drawer-sub">实时抽检 Modbus-TCP / MQTT / IEC-104 原始上报帧与 Python 清洗过滤结果</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-close-gateway-drawer">关闭</button>
+      </div>
+      <div class="drawer-body">
+        <div class="gateway-toolbar">
+          <div class="segmented" id="sample-filter-group">
+            <button class="seg-btn active" data-sample-status="">全部抽检</button>
+            <button class="seg-btn" data-sample-status="dropped">已拦截脏报文</button>
+            <button class="seg-btn" data-sample-status="accepted">已规范入库</button>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="btn-replay-frame" title="回放一帧含异常干扰的现场采集网关报文">
+            回放现场网关报文
+          </button>
+        </div>
+        <div id="sample-list" class="sample-list">
+          <div class="empty-tip">加载抽检报文中...</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 弹窗：告警消缺确认工单 -->
+  <div id="ack-modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal" role="dialog" aria-label="告警消缺确认">
+      <div class="modal-header">
+        <h3>告警消缺确认工单</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-ack-modal">取消</button>
+      </div>
+      <div class="modal-body">
+        <p id="ack-modal-desc" class="modal-desc">--</p>
+        <label class="form-label">值班处理人</label>
+        <input type="text" id="ack-operator" class="text-input" value="赵烁斌（运维值班）" />
+        <label class="form-label">消缺处理备注</label>
+        <div class="quick-notes">
+          <button type="button" class="chip-btn" data-note="已派发检修班组现场排查组串遮挡与端子">派发检修班组</button>
+          <button type="button" class="chip-btn" data-note="现场重启采集网关模块后通信已恢复">重启网关恢复</button>
+          <button type="button" class="chip-btn" data-note="电压波动在电网允许范围内，持续观察">电网波动观察</button>
+        </div>
+        <textarea id="ack-note" class="text-area" rows="3" placeholder="请输入现场消缺处理说明..."></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="btn-submit-ack">提交消缺记录</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="/static/js/api.js"></script>
