@@ -1,5 +1,5 @@
 /**
- * ECharts 5 visualization manager for the New Energy Station Dashboard.
+ * ECharts 5 SCADA visualization manager (7 charts including MPPT string diagnosis).
  */
 const StationCharts = (() => {
   const instances = {};
@@ -20,9 +20,9 @@ const StationCharts = (() => {
   }
 
   const axisStyle = {
-    axisLine: { lineStyle: { color: "rgba(138, 164, 194, 0.35)" } },
-    axisLabel: { color: "#8aa4c2", fontSize: 11 },
-    splitLine: { lineStyle: { color: "rgba(56, 189, 248, 0.1)", type: "dashed" } },
+    axisLine: { lineStyle: { color: "rgba(131, 157, 185, 0.32)" } },
+    axisLabel: { color: "#839db9", fontSize: 10 },
+    splitLine: { lineStyle: { color: "rgba(56, 189, 248, 0.09)", type: "dashed" } },
   };
 
   function renderPowerTrend(data) {
@@ -36,32 +36,32 @@ const StationCharts = (() => {
     chart.setOption({
       tooltip: {
         trigger: "axis",
-        backgroundColor: "rgba(10, 24, 44, 0.94)",
+        backgroundColor: "rgba(8, 20, 38, 0.95)",
         borderColor: "rgba(0, 229, 255, 0.4)",
-        textStyle: { color: "#e8f1fb", fontSize: 12 },
+        textStyle: { color: "#e6f0fa", fontSize: 11 },
       },
       legend: {
         top: 0,
         left: "center",
         textStyle: { color: "#cbd5e1", fontSize: 11 },
       },
-      grid: { left: 48, right: 54, top: 38, bottom: 26 },
+      grid: { left: 46, right: 50, top: 34, bottom: 22 },
       xAxis: { type: "category", data: labels, ...axisStyle },
       yAxis: [
-        { type: "value", name: "功率(kW)", nameTextStyle: { color: "#8aa4c2", fontSize: 11 }, ...axisStyle },
-        { type: "value", name: "发电量(kWh)", nameTextStyle: { color: "#8aa4c2", fontSize: 11 }, ...axisStyle, splitLine: { show: false } },
+        { type: "value", name: "功率(kW)", nameTextStyle: { color: "#839db9", fontSize: 10 }, ...axisStyle },
+        { type: "value", name: "发电量(kWh)", nameTextStyle: { color: "#839db9", fontSize: 10 }, ...axisStyle, splitLine: { show: false } },
       ],
       series: [
         {
           name: "发电量 (kWh)",
           type: "bar",
           yAxisIndex: 1,
-          barMaxWidth: 16,
+          barMaxWidth: 14,
           itemStyle: {
-            borderRadius: [4, 4, 0, 0],
+            borderRadius: [3, 3, 0, 0],
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
               { offset: 0, color: "rgba(16, 185, 129, 0.85)" },
-              { offset: 1, color: "rgba(16, 185, 129, 0.15)" },
+              { offset: 1, color: "rgba(16, 185, 129, 0.14)" },
             ]),
           },
           data: energyVals,
@@ -71,12 +71,12 @@ const StationCharts = (() => {
           type: "line",
           smooth: true,
           symbol: "circle",
-          symbolSize: 5,
-          lineStyle: { width: 2.5, color: "#00e5ff" },
+          symbolSize: 4,
+          lineStyle: { width: 2.2, color: "#00e5ff" },
           itemStyle: { color: "#00e5ff" },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: "rgba(0, 229, 255, 0.28)" },
+              { offset: 0, color: "rgba(0, 229, 255, 0.25)" },
               { offset: 1, color: "rgba(0, 229, 255, 0.02)" },
             ]),
           },
@@ -94,40 +94,40 @@ const StationCharts = (() => {
     const labels = data.points.map((p) => p.label);
 
     vChart.setOption({
-      title: { text: "三相电压 (V)", left: 6, top: 0, textStyle: { color: "#94b8db", fontSize: 12, fontWeight: 500 } },
+      title: { text: "三相电压 (V)", left: 4, top: 0, textStyle: { color: "#94b8db", fontSize: 11, fontWeight: 500 } },
       tooltip: {
         trigger: "axis",
-        backgroundColor: "rgba(10, 24, 44, 0.94)",
+        backgroundColor: "rgba(8, 20, 38, 0.95)",
         borderColor: "rgba(0, 229, 255, 0.4)",
-        textStyle: { color: "#e8f1fb", fontSize: 12 },
+        textStyle: { color: "#e6f0fa", fontSize: 11 },
       },
-      legend: { right: 8, top: 0, textStyle: { color: "#cbd5e1", fontSize: 11 } },
-      grid: { left: 46, right: 16, top: 30, bottom: 24 },
+      legend: { right: 6, top: 0, textStyle: { color: "#cbd5e1", fontSize: 10 } },
+      grid: { left: 42, right: 12, top: 26, bottom: 20 },
       xAxis: { type: "category", data: labels, ...axisStyle },
-      yAxis: { type: "value", min: 340, max: 430, ...axisStyle },
+      yAxis: { type: "value", min: 345, max: 425, ...axisStyle },
       series: [
-        { name: "A相电压", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 2, color: "#38bdf8" }, data: data.points.map((p) => p.voltage_a) },
-        { name: "B相电压", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 2, color: "#34d399" }, data: data.points.map((p) => p.voltage_b) },
-        { name: "C相电压", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 2, color: "#fbbf24" }, data: data.points.map((p) => p.voltage_c) },
+        { name: "A相", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 1.8, color: "#38bdf8" }, data: data.points.map((p) => p.voltage_a) },
+        { name: "B相", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 1.8, color: "#34d399" }, data: data.points.map((p) => p.voltage_b) },
+        { name: "C相", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 1.8, color: "#fbbf24" }, data: data.points.map((p) => p.voltage_c) },
       ],
     });
 
     cChart.setOption({
-      title: { text: "三相电流 (A)", left: 6, top: 0, textStyle: { color: "#94b8db", fontSize: 12, fontWeight: 500 } },
+      title: { text: "三相电流 (A)", left: 4, top: 0, textStyle: { color: "#94b8db", fontSize: 11, fontWeight: 500 } },
       tooltip: {
         trigger: "axis",
-        backgroundColor: "rgba(10, 24, 44, 0.94)",
+        backgroundColor: "rgba(8, 20, 38, 0.95)",
         borderColor: "rgba(0, 229, 255, 0.4)",
-        textStyle: { color: "#e8f1fb", fontSize: 12 },
+        textStyle: { color: "#e6f0fa", fontSize: 11 },
       },
-      legend: { right: 8, top: 0, textStyle: { color: "#cbd5e1", fontSize: 11 } },
-      grid: { left: 46, right: 16, top: 30, bottom: 24 },
+      legend: { right: 6, top: 0, textStyle: { color: "#cbd5e1", fontSize: 10 } },
+      grid: { left: 42, right: 12, top: 26, bottom: 20 },
       xAxis: { type: "category", data: labels, ...axisStyle },
       yAxis: { type: "value", ...axisStyle },
       series: [
-        { name: "A相电流", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 2, color: "#818cf8" }, areaStyle: { color: "rgba(129, 140, 248, 0.12)" }, data: data.points.map((p) => p.current_a) },
-        { name: "B相电流", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 2, color: "#2dd4bf" }, data: data.points.map((p) => p.current_b) },
-        { name: "C相电流", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 2, color: "#f472b6" }, data: data.points.map((p) => p.current_c) },
+        { name: "A相", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 1.8, color: "#818cf8" }, areaStyle: { color: "rgba(129, 140, 248, 0.1)" }, data: data.points.map((p) => p.current_a) },
+        { name: "B相", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 1.8, color: "#2dd4bf" }, data: data.points.map((p) => p.current_b) },
+        { name: "C相", type: "line", smooth: true, showSymbol: false, lineStyle: { width: 1.8, color: "#f472b6" }, data: data.points.map((p) => p.current_c) },
       ],
     });
   }
@@ -140,22 +140,24 @@ const StationCharts = (() => {
     chart.setOption({
       tooltip: {
         trigger: "item",
-        backgroundColor: "rgba(10, 24, 44, 0.94)",
+        backgroundColor: "rgba(8, 20, 38, 0.95)",
         borderColor: "rgba(0, 229, 255, 0.4)",
-        textStyle: { color: "#e8f1fb", fontSize: 12 },
+        textStyle: { color: "#e6f0fa", fontSize: 11 },
       },
       legend: {
         orient: "vertical",
         right: 6,
         top: "middle",
-        textStyle: { color: "#cbd5e1", fontSize: 12 },
+        itemWidth: 10,
+        itemHeight: 8,
+        textStyle: { color: "#cbd5e1", fontSize: 11 },
       },
       series: [
         {
           name: "设备状态",
           type: "pie",
-          radius: ["48%", "74%"],
-          center: ["36%", "50%"],
+          radius: ["48%", "75%"],
+          center: ["34%", "50%"],
           label: { show: false },
           data: [
             { value: s.online || 0, name: "正常运行", itemStyle: { color: "#10b981" } },
@@ -177,22 +179,22 @@ const StationCharts = (() => {
         {
           type: "gauge",
           min: 0,
-          max: 1200,
+          max: 1000,
           radius: "92%",
           center: ["50%", "58%"],
           startAngle: 200,
           endAngle: -20,
-          progress: { show: true, width: 10, itemStyle: { color: "#00e5ff" } },
-          axisLine: { lineStyle: { width: 10, color: [[1, "rgba(56, 189, 248, 0.18)"]] } },
+          progress: { show: true, width: 9, itemStyle: { color: "#00e5ff" } },
+          axisLine: { lineStyle: { width: 9, color: [[1, "rgba(56, 189, 248, 0.16)"]] } },
           axisTick: { show: false },
-          splitLine: { length: 6, lineStyle: { color: "#64748b" } },
-          axisLabel: { distance: 12, color: "#8aa4c2", fontSize: 9 },
-          pointer: { length: "56%", width: 4, itemStyle: { color: "#38bdf8" } },
-          title: { offsetCenter: [0, "34%"], color: "#8aa4c2", fontSize: 11 },
+          splitLine: { length: 5, lineStyle: { color: "#64748b" } },
+          axisLabel: { distance: 10, color: "#839db9", fontSize: 9 },
+          pointer: { length: "52%", width: 3.5, itemStyle: { color: "#38bdf8" } },
+          title: { offsetCenter: [0, "42%"], color: "#839db9", fontSize: 10 },
           detail: {
             valueAnimation: true,
-            offsetCenter: [0, "12%"],
-            fontSize: 18,
+            offsetCenter: [0, "14%"],
+            fontSize: 16,
             fontWeight: 700,
             color: "#ffffff",
             formatter: "{value}",
@@ -212,11 +214,11 @@ const StationCharts = (() => {
       tooltip: {
         trigger: "axis",
         axisPointer: { type: "shadow" },
-        backgroundColor: "rgba(10, 24, 44, 0.94)",
+        backgroundColor: "rgba(8, 20, 38, 0.95)",
         borderColor: "rgba(0, 229, 255, 0.4)",
-        textStyle: { color: "#e8f1fb", fontSize: 12 },
+        textStyle: { color: "#e6f0fa", fontSize: 11 },
       },
-      grid: { left: 74, right: 32, top: 12, bottom: 20 },
+      grid: { left: 68, right: 34, top: 8, bottom: 18 },
       xAxis: { type: "value", ...axisStyle },
       yAxis: {
         type: "category",
@@ -227,18 +229,46 @@ const StationCharts = (() => {
       series: [
         {
           type: "bar",
-          barMaxWidth: 14,
-          label: { show: true, position: "right", color: "#cbd5e1", fontSize: 11 },
+          barMaxWidth: 12,
+          label: { show: true, position: "right", color: "#cbd5e1", fontSize: 10 },
           data: [
-            { value: d.invalid_format, itemStyle: { color: "#94a3b8", borderRadius: [0, 4, 4, 0] } },
-            { value: d.duplicate, itemStyle: { color: "#818cf8", borderRadius: [0, 4, 4, 0] } },
-            { value: d.missing_field, itemStyle: { color: "#f59e0b", borderRadius: [0, 4, 4, 0] } },
-            { value: d.out_of_range, itemStyle: { color: "#ef4444", borderRadius: [0, 4, 4, 0] } },
-            { value: stats.valid_records, itemStyle: { color: "#10b981", borderRadius: [0, 4, 4, 0] } },
+            { value: d.invalid_format, itemStyle: { color: "#94a3b8", borderRadius: [0, 3, 3, 0] } },
+            { value: d.duplicate, itemStyle: { color: "#818cf8", borderRadius: [0, 3, 3, 0] } },
+            { value: d.missing_field, itemStyle: { color: "#f59e0b", borderRadius: [0, 3, 3, 0] } },
+            { value: d.out_of_range, itemStyle: { color: "#ef4444", borderRadius: [0, 3, 3, 0] } },
+            { value: stats.valid_records, itemStyle: { color: "#10b981", borderRadius: [0, 3, 3, 0] } },
           ],
         },
       ],
     });
+  }
+
+  function renderMpptStrings(strings) {
+    const chart = getChart("chart-mppt-strings");
+    if (!chart) return;
+
+    const avg = strings.reduce((a, b) => a + b, 0) / (strings.length || 1);
+    chart.setOption({
+      tooltip: { trigger: "axis", backgroundColor: "rgba(8, 20, 38, 0.95)", textStyle: { color: "#e6f0fa", fontSize: 11 } },
+      grid: { left: 40, right: 16, top: 24, bottom: 24 },
+      xAxis: { type: "category", data: strings.map((_, idx) => `MPPT-${idx + 1}`), ...axisStyle },
+      yAxis: { type: "value", name: "电流(A)", nameTextStyle: { color: "#839db9", fontSize: 10 }, ...axisStyle },
+      series: [
+        {
+          type: "bar",
+          barMaxWidth: 32,
+          label: { show: true, position: "top", color: "#e6f0fa", fontSize: 11, formatter: "{c} A" },
+          data: strings.map((val) => ({
+            value: val,
+            itemStyle: {
+              borderRadius: [4, 4, 0, 0],
+              color: avg > 0 && val < avg * 0.85 ? "#f59e0b" : "#00e5ff",
+            },
+          })),
+        },
+      ],
+    });
+    setTimeout(() => chart.resize(), 60);
   }
 
   return {
@@ -248,5 +278,6 @@ const StationCharts = (() => {
     renderDeviceStatus,
     renderIrradianceGauge,
     renderPipelineStats,
+    renderMpptStrings,
   };
 })();

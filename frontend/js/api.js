@@ -1,5 +1,5 @@
 /**
- * Unified RESTful API client for the New Energy Station Monitoring Dashboard.
+ * Unified RESTful API client for the Industrial SCADA Station Monitoring Platform.
  */
 const StationAPI = (() => {
   const BASE = "/api/v1";
@@ -19,41 +19,45 @@ const StationAPI = (() => {
     return payload.data;
   }
 
+  function buildQuery(params) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "") qs.set(k, String(v));
+    });
+    const str = qs.toString();
+    return str ? `?${str}` : "";
+  }
+
   return {
     getHealth: () => request("/health"),
-    getOverviewKpi: () => request("/overview/kpi"),
-    getPowerTrend: (range = "24h") => request(`/power/trend?range=${encodeURIComponent(range)}`),
-    getElectricalRealtime: (deviceId = "", limit = 24) => {
-      const qs = new URLSearchParams({ limit: String(limit) });
-      if (deviceId) qs.set("device_id", deviceId);
-      return request(`/electrical/realtime?${qs.toString()}`);
-    },
-    getDevices: (deviceType = "", status = "") => {
-      const qs = new URLSearchParams();
-      if (deviceType) qs.set("device_type", deviceType);
-      if (status) qs.set("status", status);
-      const q = qs.toString();
-      return request(`/devices${q ? "?" + q : ""}`);
-    },
-    getDeviceStatusSummary: () => request("/devices/status-summary"),
+    getStations: () => request("/stations"),
+    getOverviewKpi: (stationId = "") => request(`/overview/kpi${buildQuery({ station_id: stationId })}`),
+    getPowerTrend: (range = "24h", stationId = "") =>
+      request(`/power/trend${buildQuery({ range, station_id: stationId })}`),
+    getElectricalRealtime: (deviceId = "", stationId = "", limit = 24) =>
+      request(`/electrical/realtime${buildQuery({ device_id: deviceId, station_id: stationId, limit })}`),
+    getDevices: (stationId = "", deviceType = "", status = "") =>
+      request(`/devices${buildQuery({ station_id: stationId, device_type: deviceType, status })}`),
+    getDeviceStatusSummary: (stationId = "") =>
+      request(`/devices/status-summary${buildQuery({ station_id: stationId })}`),
     getDeviceDetail: (deviceId) => request(`/devices/${encodeURIComponent(deviceId)}`),
-    getEnvironmentMetrics: () => request("/environment/metrics"),
-    getAlarms: (status = "", level = "", limit = 30) => {
-      const qs = new URLSearchParams({ limit: String(limit) });
-      if (status) qs.set("status", status);
-      if (level) qs.set("level", level);
-      return request(`/alarms?${qs.toString()}`);
-    },
-    ackAlarm: (alarmId, operator = "运维值班员") =>
+    getEnvironmentMetrics: (stationId = "") =>
+      request(`/environment/metrics${buildQuery({ station_id: stationId })}`),
+    getAlarms: (stationId = "", status = "", level = "", limit = 30) =>
+      request(`/alarms${buildQuery({ station_id: stationId, status, level, limit })}`),
+    ackAlarm: (alarmId, operator, resolutionNote) =>
       request(`/alarms/${alarmId}/ack`, {
         method: "POST",
-        body: JSON.stringify({ operator }),
+        body: JSON.stringify({ operator, resolution_note: resolutionNote }),
       }),
     getPipelineStats: () => request("/pipeline/stats"),
-    triggerIngest: (sourceName = "dashboard_manual_sync", dirtyRatio = 0.15) =>
+    getPipelineSamples: (status = "", limit = 16) =>
+      request(`/pipeline/samples${buildQuery({ status, limit })}`),
+    triggerIngest: (sourceName = "gateway_frame_replay", dirtyRatio = 0.16) =>
       request("/pipeline/ingest", {
         method: "POST",
         body: JSON.stringify({ source_name: sourceName, dirty_ratio: dirtyRatio }),
       }),
+    getExportUrl: (stationId = "") => `${BASE}/reports/export${buildQuery({ station_id: stationId })}`,
   };
 })();
